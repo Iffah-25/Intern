@@ -12,7 +12,7 @@ export async function GET() {
   try {
     const res = await fetch(`${BACKEND_BASE}/api/v1/health`, {
       cache: "no-store",
-      signal: AbortSignal.timeout(2500),
+      signal: AbortSignal.timeout(15000),
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
