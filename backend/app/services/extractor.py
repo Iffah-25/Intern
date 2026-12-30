@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
 
 import httpx
+
+logger = logging.getLogger("researchpilot.extractor")
 
 from ..config import Settings
 from .name_validation import (
@@ -309,7 +312,14 @@ def _try_llm_extract(
             else:
                 return None
 
-            parsed = json.loads(raw_json_str)
+            cleaned_json = raw_json_str.strip()
+            if cleaned_json.startswith("```"):
+                cleaned_json = re.sub(r"^```(?:json)?\s*|\s*```$", "", cleaned_json, flags=re.IGNORECASE).strip()
+            parsed = json.loads(cleaned_json)
+            if isinstance(parsed, list) and parsed and isinstance(parsed[0], dict):
+                parsed = parsed[0]
+            if not isinstance(parsed, dict):
+                return None
             llm_fields = parsed.get("fields") or {}
             source_url = page.url or search_result.url
             out: dict[str, dict[str, Any]] = {}
@@ -400,7 +410,8 @@ def _try_llm_extract(
                     is_ai_only=bool(val and len(ev) < 12),
                 )
             return out
-    except Exception:
+    except Exception as exc:
+        logger.warning("LLM extraction failed (%s); falling back to deterministic extractor", type(exc).__name__)
         return None
 
 

@@ -20,6 +20,13 @@ import { generateId } from "@/lib/services/utils";
 const ACTIVE_PROJ_KEY = "researchpilot.activeProjectId.v2";
 const EXPORT_HISTORY_KEY = "researchpilot.exportHistory.v2";
 
+export type BackendConnectionStatus =
+  | "checking"
+  | "connected"
+  | "waking_up"
+  | "misconfigured"
+  | "offline";
+
 interface ToastItem {
   id: string;
   title: string;
@@ -34,6 +41,8 @@ interface ResearchContextValue {
   jobs: ResearchJob[];
   backendHealth: BackendHealth | null;
   backendConnected: boolean;
+  backendStatus: BackendConnectionStatus;
+  backendHint: string | null;
   isHydrated: boolean;
   refreshActiveProject: () => Promise<void>;
   refreshAll: () => Promise<void>;
@@ -103,6 +112,8 @@ export function ResearchProvider({ children }: { children: React.ReactNode }) {
   const [jobs, setJobs] = useState<ResearchJob[]>([]);
   const [backendHealth, setBackendHealth] = useState<BackendHealth | null>(null);
   const [backendConnected, setBackendConnected] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<BackendConnectionStatus>("checking");
+  const [backendHint, setBackendHint] = useState<string | null>(null);
   const [isHydrated, setIsHydrated] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const activeProjectIdRef = useRef("");
@@ -153,9 +164,27 @@ export function ResearchProvider({ children }: { children: React.ReactNode }) {
     }
 
     try {
+      const probe = await api.probeHealth();
+      if (!probe.backendConnected) {
+        setBackendConnected(false);
+        setBackendHealth(null);
+        setBackendHint(probe.setupHint ?? null);
+        if (probe.status === "waking_up" || probe.backendWakingUp) {
+          setBackendStatus("waking_up");
+        } else if (probe.status === "misconfigured") {
+          setBackendStatus("misconfigured");
+        } else {
+          setBackendStatus("offline");
+        }
+        setState((prev) => ({ ...prev, exportHistory: savedHistory }));
+        return;
+      }
+
       const [health, projects] = await Promise.all([api.health(), api.listProjects()]);
       setBackendHealth(health);
       setBackendConnected(true);
+      setBackendStatus("connected");
+      setBackendHint(health.setupHint ?? null);
 
       const chosenId =
         projects.some((p) => p.id === activeProjectIdRef.current)
@@ -169,8 +198,12 @@ export function ResearchProvider({ children }: { children: React.ReactNode }) {
       const allRecords: ResearchRecord[] = [];
       await Promise.all(
         projects.map(async (p) => {
-          const recs = await api.listRecords(p.id);
-          allRecords.push(...recs);
+          try {
+            const recs = await api.listRecords(p.id);
+            allRecords.push(...recs);
+          } catch {
+            // Preserve other projects even if a single project fetch errors transiently
+          }
         })
       );
 
@@ -193,9 +226,15 @@ export function ResearchProvider({ children }: { children: React.ReactNode }) {
         policy: DEFAULT_VERIFICATION_POLICY,
       });
       setJobs(projectJobs);
-    } catch {
+    } catch (err) {
       setBackendConnected(false);
       setBackendHealth(null);
+      setBackendStatus("offline");
+      setBackendHint(
+        err instanceof Error
+          ? err.message
+          : "Unable to communicate with the ResearchPilot API."
+      );
       setState((prev) => ({ ...prev, exportHistory: savedHistory }));
     } finally {
       setIsHydrated(true);
@@ -205,6 +244,15 @@ export function ResearchProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     refreshAll();
   }, [refreshAll]);
+
+  // Automatically retry while Render backend is waking up from idle sleep
+  useEffect(() => {
+    if (backendStatus !== "waking_up") return;
+    const timer = setTimeout(() => {
+      refreshAll();
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, [backendStatus, refreshAll]);
 
   // Poll automatically while any background research job is RUNNING or QUEUED
   useEffect(() => {
@@ -481,6 +529,8 @@ export function ResearchProvider({ children }: { children: React.ReactNode }) {
       jobs,
       backendHealth,
       backendConnected,
+      backendStatus,
+      backendHint,
       isHydrated,
       refreshActiveProject: () =>
         activeProject ? loadProjectBundle(activeProject.id) : Promise.resolve(),
@@ -526,6 +576,8 @@ export function ResearchProvider({ children }: { children: React.ReactNode }) {
       jobs,
       backendHealth,
       backendConnected,
+      backendStatus,
+      backendHint,
       isHydrated,
       loadProjectBundle,
       refreshAll,

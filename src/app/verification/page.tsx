@@ -63,6 +63,7 @@ export default function VerificationQueuePage() {
   const [editStatus, setEditStatus] = useState<VerificationStatus>("Needs Review");
   const [confirmed, setConfirmed] = useState(false);
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
+  const [savingDecision, setSavingDecision] = useState(false);
 
   const queueItems = useMemo<QueueItem[]>(() => {
     if (!activeProject) return [];
@@ -160,7 +161,7 @@ export default function VerificationQueuePage() {
     );
   }
 
-  function applyDecision(nextStatus: VerificationStatus) {
+  async function applyDecision(nextStatus: VerificationStatus) {
     if (!selectedItem) return;
 
     const check = validateFieldVerificationTransition({
@@ -189,27 +190,40 @@ export default function VerificationQueuePage() {
 
     setValidationErrors([]);
     const idx = filteredItems.findIndex((i) => i.id === selectedItem.id);
+    setSavingDecision(true);
 
-    updateField({
-      recordId: selectedItem.record.id,
-      fieldKey: selectedItem.fieldDef.key,
-      value: editValue.trim(),
-      sourceUrl: editSourceUrl.trim(),
-      supportingEvidence: editEvidence.trim(),
-      status: nextStatus,
-      sourceConfirmedByReviewer: confirmed,
-      note: `Reviewed in Verification Queue → ${nextStatus}.`,
-    });
+    try {
+      await updateField({
+        recordId: selectedItem.record.id,
+        fieldKey: selectedItem.fieldDef.key,
+        value: editValue.trim(),
+        sourceUrl: editSourceUrl.trim(),
+        supportingEvidence: editEvidence.trim(),
+        status: nextStatus,
+        sourceConfirmedByReviewer: confirmed,
+        note: `Reviewed in Verification Queue → ${nextStatus}.`,
+      });
 
-    pushToast({
-      title: `${selectedItem.record.displayCode} · ${selectedItem.fieldDef.label}`,
-      description: `Marked ${nextStatus}.`,
-      variant: nextStatus === "Verified" ? "success" : "info",
-    });
+      pushToast({
+        title: `${selectedItem.record.displayCode} · ${selectedItem.fieldDef.label}`,
+        description: `Marked ${nextStatus}.`,
+        variant: nextStatus === "Verified" ? "success" : "info",
+      });
 
-    const nextCandidate = filteredItems[idx + 1] ?? filteredItems[0];
-    if (nextCandidate && nextCandidate.id !== selectedItem.id) {
-      setSelectedQueueId(nextCandidate.id);
+      const nextCandidate = filteredItems[idx + 1] ?? filteredItems[0];
+      if (nextCandidate && nextCandidate.id !== selectedItem.id) {
+        setSelectedQueueId(nextCandidate.id);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to save verification status.";
+      setValidationErrors([msg]);
+      pushToast({
+        title: "Could not save status",
+        description: msg,
+        variant: "error",
+      });
+    } finally {
+      setSavingDecision(false);
     }
   }
 
@@ -636,6 +650,7 @@ export default function VerificationQueuePage() {
                   <Button
                     variant="primary"
                     size="sm"
+                    loading={savingDecision}
                     iconLeft={<CheckCircle2 className="h-4 w-4" />}
                     onClick={() => applyDecision("Verified")}
                   >

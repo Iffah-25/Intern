@@ -28,6 +28,7 @@ os.environ.pop("ANTHROPIC_API_KEY", None)
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.main import app  # noqa: E402
+from app.db import engine  # noqa: E402
 from app.services.duplicates import detect_project_duplicates  # noqa: E402
 from app.services.extractor import extract_structured_record  # noqa: E402
 from app.services.page_fetcher import FetchedPage  # noqa: E402
@@ -73,6 +74,7 @@ def client():
         TEST_DB_PATH.unlink()
     with TestClient(app) as c:
         yield c
+    engine.dispose()
     if TEST_DB_PATH.exists():
         try:
             TEST_DB_PATH.unlink()
@@ -333,6 +335,7 @@ def test_person_name_validation_rejects_directories_listicles_and_hospitals():
         "Our Success Stories",
         "Happy Patients",
         "Dr. Hardik Desai Joint",
+        "Dr. Maimoona Ahmed Gynecologist",
     ]
     for sample in invalid_examples:
         ok, _, _ = validate_person_name(
@@ -482,4 +485,16 @@ def test_audit_endpoint_and_manual_non_person_rejection(client):
     assert audit_resp.status_code == 200
     assert audit_resp.json()["preserved"] == 1
     assert audit_resp.json()["markedNotFound"] == 0
+
+
+def test_cors_allows_production_vercel_origin(client):
+    resp = client.options(
+        "/api/v1/health",
+        headers={
+            "Origin": "https://intern-three-xi.vercel.app",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+    assert resp.status_code == 200
+    assert resp.headers.get("access-control-allow-origin") == "https://intern-three-xi.vercel.app"
 

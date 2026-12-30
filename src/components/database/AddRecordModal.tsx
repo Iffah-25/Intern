@@ -19,14 +19,15 @@ export function AddRecordModal({
   onClose: () => void;
   project: ResearchProject;
   existingCount: number;
-  onCreate: (record: ResearchRecord) => void;
+  onCreate: (record: ResearchRecord) => Promise<void>;
 }) {
   const [values, setValues] = useState<Record<string, string>>({});
   const [sourceUrl, setSourceUrl] = useState("");
   const [notes, setNotes] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
 
@@ -85,11 +86,18 @@ export function AddRecordModal({
       updatedAt: now,
     };
 
-    onCreate(record);
-    setValues({});
-    setSourceUrl("");
-    setNotes("");
-    onClose();
+    setSaving(true);
+    try {
+      await onCreate(record);
+      setValues({});
+      setSourceUrl("");
+      setNotes("");
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save record.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -109,6 +117,7 @@ export function AddRecordModal({
             size="sm"
             type="submit"
             form="add-record-form"
+            loading={saving}
             iconLeft={<Plus className="h-3.5 w-3.5" />}
           >
             Save Record

@@ -8,7 +8,16 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 
 export function TopBar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
-  const { state, activeProject, activeRecords, setActiveProject, backendConnected, refreshAll } = useResearch();
+  const {
+    state,
+    activeProject,
+    activeRecords,
+    setActiveProject,
+    backendConnected,
+    backendStatus,
+    backendHint,
+    refreshAll,
+  } = useResearch();
   const demoCount = activeRecords.filter((r) => r.isDemo).length;
 
   return (
@@ -62,21 +71,42 @@ export function TopBar({ onOpenMobileMenu }: { onOpenMobileMenu: () => void }) {
         </div>
       </div>
 
-      {!backendConnected && (
-        <div className="flex items-center justify-between gap-3 border-t border-amber-500/25 bg-[#1c160c] px-4 py-1.5 text-[11px] text-amber-100 sm:px-6 lg:px-8">
+      {!backendConnected && backendStatus !== "checking" && (
+        <div
+          className={`flex items-center justify-between gap-3 border-t px-4 py-1.5 text-[11px] sm:px-6 lg:px-8 ${
+            backendStatus === "waking_up"
+              ? "border-cyan-500/25 bg-[#0b172a] text-cyan-100"
+              : "border-amber-500/25 bg-[#1c160c] text-amber-100"
+          }`}
+        >
           <div className="flex items-center gap-2 min-w-0">
-            <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+            <ShieldAlert
+              className={`h-3.5 w-3.5 shrink-0 ${
+                backendStatus === "waking_up" ? "text-cyan-400" : "text-amber-400"
+              }`}
+            />
             <span className="truncate">
-              <span className="font-semibold">FastAPI Backend Offline:</span>{" "}
-              Run <code className="font-mono text-amber-200">cd backend && .venv\Scripts\uvicorn app.main:app --port 8000</code> to connect SQLite persistence &amp; research jobs.
+              <span className="font-semibold">
+                {backendStatus === "waking_up"
+                  ? "Waking Up Render Backend:"
+                  : backendStatus === "misconfigured"
+                    ? "Backend Configuration Required:"
+                    : "FastAPI Backend Unreachable:"}
+              </span>{" "}
+              {backendHint ||
+                "Unable to connect to the FastAPI backend. Check service status and retry."}
             </span>
           </div>
           <button
             type="button"
             onClick={() => refreshAll()}
-            className="shrink-0 font-medium text-amber-300 hover:text-amber-100 cursor-pointer"
+            className={`shrink-0 font-medium cursor-pointer ${
+              backendStatus === "waking_up"
+                ? "text-cyan-300 hover:text-cyan-100"
+                : "text-amber-300 hover:text-amber-100"
+            }`}
           >
-            Retry
+            {backendStatus === "waking_up" ? "Check Now" : "Retry"}
           </button>
         </div>
       )}

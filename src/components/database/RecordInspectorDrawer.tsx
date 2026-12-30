@@ -49,6 +49,7 @@ function FieldEditorCard({
   const [errors, setErrors] = useState<string[]>([]);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [showHistory, setShowHistory] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setValue(current?.value ?? "");
@@ -75,7 +76,7 @@ function FieldEditorCard({
     status !== (current?.status ?? "Not Found") ||
     confirmed !== Boolean(current?.sourceConfirmedByReviewer);
 
-  function handleSave() {
+  async function handleSave() {
     const check = validateFieldVerificationTransition({
       fieldDef,
       nextStatus: status,
@@ -100,24 +101,37 @@ function FieldEditorCard({
     }
 
     setErrors([]);
-    updateField({
-      recordId: record.id,
-      fieldKey: fieldDef.key,
-      value: value.trim(),
-      sourceUrl: sourceUrl.trim(),
-      supportingEvidence: evidence.trim(),
-      status,
-      sourceConfirmedByReviewer: confirmed,
-      note: record.isDemo
-        ? "Updated during Phase 1 demonstration review."
-        : "Updated via Record Inspector.",
-    });
+    setSaving(true);
+    try {
+      await updateField({
+        recordId: record.id,
+        fieldKey: fieldDef.key,
+        value: value.trim(),
+        sourceUrl: sourceUrl.trim(),
+        supportingEvidence: evidence.trim(),
+        status,
+        sourceConfirmedByReviewer: confirmed,
+        note: record.isDemo
+          ? "Updated during demonstration review."
+          : "Updated via Record Inspector.",
+      });
 
-    pushToast({
-      title: `${fieldDef.label} saved`,
-      description: `Status set to ${status}.`,
-      variant: status === "Verified" ? "success" : "info",
-    });
+      pushToast({
+        title: `${fieldDef.label} saved`,
+        description: `Status set to ${status}.`,
+        variant: status === "Verified" ? "success" : "info",
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to persist field update.";
+      setErrors([msg]);
+      pushToast({
+        title: "Could not save field",
+        description: msg,
+        variant: "error",
+      });
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -301,6 +315,7 @@ function FieldEditorCard({
             variant={isDirty ? "primary" : "secondary"}
             size="xs"
             disabled={!isDirty}
+            loading={saving}
             onClick={handleSave}
             iconLeft={
               status === "Verified" ? (

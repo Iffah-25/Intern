@@ -725,13 +725,21 @@ function DatabaseContent() {
         project={activeProject}
         open={Boolean(selectedRecord)}
         onClose={() => setSelectedRecordId(null)}
-        onDelete={(id) => {
-          deleteRecord(id);
-          pushToast({
-            title: "Record deleted",
-            description: "Removed entry from active workspace.",
-            variant: "info",
-          });
+        onDelete={async (id) => {
+          try {
+            await deleteRecord(id);
+            pushToast({
+              title: "Record deleted",
+              description: "Removed entry from database.",
+              variant: "info",
+            });
+          } catch (err) {
+            pushToast({
+              title: "Could not delete record",
+              description: err instanceof Error ? err.message : "Backend error.",
+              variant: "error",
+            });
+          }
         }}
       />
 
@@ -741,21 +749,37 @@ function DatabaseContent() {
         matches={duplicateMatches}
         records={activeRecords}
         project={activeProject}
-        onMerge={(keepId, removeId, mergedFields) => {
-          mergeRecords(keepId, removeId, mergedFields);
-          pushToast({
-            title: "Records merged",
-            description: "Selected field values retained and duplicate removed.",
-            variant: "success",
-          });
+        onMerge={async (keepId, removeId, mergedFields) => {
+          try {
+            await mergeRecords(keepId, removeId, mergedFields);
+            pushToast({
+              title: "Records merged",
+              description: "Selected field values retained and duplicate removed.",
+              variant: "success",
+            });
+          } catch (err) {
+            pushToast({
+              title: "Merge failed",
+              description: err instanceof Error ? err.message : "Backend error.",
+              variant: "error",
+            });
+          }
         }}
-        onDismiss={(aId, bId) => {
-          dismissDuplicate(aId, bId);
-          pushToast({
-            title: "Duplicate dismissed",
-            description: "Pair marked as distinct entities.",
-            variant: "info",
-          });
+        onDismiss={async (aId, bId) => {
+          try {
+            await dismissDuplicate(aId, bId);
+            pushToast({
+              title: "Duplicate dismissed",
+              description: "Pair marked as distinct entities.",
+              variant: "info",
+            });
+          } catch (err) {
+            pushToast({
+              title: "Could not dismiss duplicate",
+              description: err instanceof Error ? err.message : "Backend error.",
+              variant: "error",
+            });
+          }
         }}
       />
 
@@ -764,8 +788,8 @@ function DatabaseContent() {
         onClose={() => setShowAddModal(false)}
         project={activeProject}
         existingCount={activeRecords.length}
-        onCreate={(rec) => {
-          addRecord(rec);
+        onCreate={async (rec) => {
+          await addRecord(rec);
           pushToast({
             title: "Record added",
             description: `${rec.displayCode} created as Needs Review / Not Found.`,

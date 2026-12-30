@@ -17,8 +17,10 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 
 interface HealthFlags {
+  status?: string;
   mode: string;
   backendConnected?: boolean;
+  backendWakingUp?: boolean;
   databaseEngine?: string;
   searchProvider?: string;
   llmProvider?: string;
@@ -167,7 +169,17 @@ export default function SettingsPage() {
             title="Phase 2 Backend Readiness"
             subtitle="Server-side environment check (no secrets exposed)"
             action={
-              <Badge variant={healthError ? "danger" : "cyan"}>
+              <Badge
+                variant={
+                  healthError
+                    ? "danger"
+                    : health?.backendConnected
+                      ? "success"
+                      : health?.backendWakingUp
+                        ? "warning"
+                        : "cyan"
+                }
+              >
                 {healthError ? "Health Unavailable" : health?.mode ?? "Checking..."}
               </Badge>
             }

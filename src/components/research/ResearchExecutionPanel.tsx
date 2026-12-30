@@ -36,6 +36,8 @@ export function ResearchExecutionPanel() {
     activeProject,
     jobs,
     backendConnected,
+    backendStatus,
+    backendHint,
     backendHealth,
     createResearchJob,
     runJobAction,
@@ -132,14 +134,17 @@ export function ResearchExecutionPanel() {
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
           <div className="space-y-1">
             <div className="font-semibold">
-              {!backendConnected
-                ? "FastAPI Backend Not Running"
-                : "Web Search API Credentials Not Configured"}
+              {backendStatus === "waking_up"
+                ? "FastAPI Backend Waking Up (Cold Start)"
+                : !backendConnected
+                  ? "FastAPI Backend Not Connected"
+                  : "Web Search API Credentials Not Configured"}
             </div>
             <p className="text-amber-100/80">
               {!backendConnected
-                ? "Start the Python backend (`cd backend && .venv\\Scripts\\uvicorn app.main:app --port 8000`) to enable persistent storage and research execution."
-                : "ResearchPilot never simulates live research. Add SEARCH_PROVIDER (tavily | serpapi | brave | google_cse) and SEARCH_API_KEY to backend/.env, then restart FastAPI."}
+                ? backendHint ||
+                  "The FastAPI backend is not connected yet. Wait for the automatic reconnection or verify RESEARCHPILOT_FASTAPI_URL."
+                : "ResearchPilot never simulates live research. Add SEARCH_PROVIDER (tavily | serpapi | brave | google_cse) and SEARCH_API_KEY to backend environment variables."}
             </p>
             {backendConnected && (
               <p className="font-mono text-[11px] text-amber-200/90">

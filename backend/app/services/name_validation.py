@@ -178,6 +178,11 @@ def validate_person_name(
         "packages", "pricing", "blog", "blogs", "news", "events", "gallery", "menu",
         "team", "staff", "experts", "location", "locations", "hours", "timings",
         "resources", "guides", "topics", "why", "what", "how", "who", "meet",
+        "gynecologist", "gynaecologist", "cardiologist", "orthopedist", "orthopaedist",
+        "neurologist", "dermatologist", "pediatrician", "paediatrician", "physician",
+        "dentist", "urologist", "oncologist", "ophthalmologist", "surgeon",
+        "psychologist", "psychiatrist", "physiotherapist", "nutritionist",
+        "dietitian", "dietician", "somnologist",
     }
     if any(t.rstrip(".").lower() in generic_words for t in tokens):
         return False, "", "Contains non-person clinic/specialty/city term"

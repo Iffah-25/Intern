@@ -46,7 +46,7 @@ const DEFAULT_BLANK_FIELDS: FieldDefinition[] = [
 
 export default function NewProjectPage() {
   const router = useRouter();
-  const { createProject, pushToast } = useResearch();
+  const { createProject, attachAndParsePdf, pushToast } = useResearch();
 
   const [creationMode, setCreationMode] = useState<"manual" | "pdf">("manual");
   const [name, setName] = useState("");
@@ -63,6 +63,7 @@ export default function NewProjectPage() {
   ]);
   const [fields, setFields] = useState<FieldDefinition[]>(DEFAULT_BLANK_FIELDS);
   const [uploadedDocs, setUploadedDocs] = useState<ProjectDocument[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<Map<string, File>>(new Map());
   const [pdfPreview, setPdfPreview] = useState<PdfExtractionPreview | null>(null);
   const [parsingPdf, setParsingPdf] = useState(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
@@ -118,6 +119,11 @@ export default function NewProjectPage() {
         notes: `Extracted ${parsed.suggestedCategories.length} categories, ${parsed.suggestedLocations.length} cities, ${parsed.suggestedFields.length} fields across ${parsed.pageCount} page(s).`,
       };
       setUploadedDocs((prev) => [doc, ...prev]);
+      setUploadedFiles((prev) => {
+        const next = new Map(prev);
+        next.set(doc.id, file);
+        return next;
+      });
 
       if (parsed.extractedTitle && !name.trim()) setName(parsed.extractedTitle);
       if (parsed.extractedDescription && !description.trim()) setDescription(parsed.extractedDescription);
@@ -257,7 +263,19 @@ export default function NewProjectPage() {
 
     setSubmitting(true);
     try {
-      await createProject(project);
+      const created = await createProject(project);
+      if (created && uploadedDocs.length > 0) {
+        for (const doc of uploadedDocs) {
+          const fileObj = uploadedFiles.get(doc.id);
+          if (fileObj) {
+            try {
+              await attachAndParsePdf(created.id, fileObj);
+            } catch {
+              // Project was created; continue if attachment fails transiently
+            }
+          }
+        }
+      }
       pushToast({
         title: "Research project created",
         description: `"${project.name}" persisted in database with ${project.fields.length} configurable fields.`,

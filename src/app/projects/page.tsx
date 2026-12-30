@@ -52,7 +52,7 @@ export default function ProjectsPage() {
     });
   }, [state.projects, query, statusFilter]);
 
-  function handleCloneTemplate(templateId: string) {
+  async function handleCloneTemplate(templateId: string) {
     const match = PROJECT_TEMPLATES.find((t) => t.id === templateId);
     if (!match) return;
     const now = new Date().toISOString();
@@ -65,16 +65,24 @@ export default function ProjectsPage() {
       createdAt: now,
       updatedAt: now,
     };
-    createProject(next);
-    pushToast({
-      title: "Project created from template",
-      description: `${next.name} is ready for record entry or Phase 2 discovery.`,
-      variant: "success",
-    });
-    router.push("/workspace");
+    try {
+      await createProject(next);
+      pushToast({
+        title: "Project created from template",
+        description: `${next.name} is ready for record entry or live discovery.`,
+        variant: "success",
+      });
+      router.push("/workspace");
+    } catch (err) {
+      pushToast({
+        title: "Could not create project",
+        description: err instanceof Error ? err.message : "Backend request failed.",
+        variant: "error",
+      });
+    }
   }
 
-  function handleDuplicate(project: ResearchProject) {
+  async function handleDuplicate(project: ResearchProject) {
     const now = new Date().toISOString();
     const next: ResearchProject = {
       ...structuredClone(project),
@@ -85,12 +93,20 @@ export default function ProjectsPage() {
       createdAt: now,
       updatedAt: now,
     };
-    createProject(next);
-    pushToast({
-      title: "Project duplicated",
-      description: `Schema and locations copied into "${next.name}".`,
-      variant: "info",
-    });
+    try {
+      await createProject(next);
+      pushToast({
+        title: "Project duplicated",
+        description: `Schema and locations copied into "${next.name}".`,
+        variant: "info",
+      });
+    } catch (err) {
+      pushToast({
+        title: "Could not duplicate project",
+        description: err instanceof Error ? err.message : "Backend request failed.",
+        variant: "error",
+      });
+    }
   }
 
   return (
@@ -254,13 +270,21 @@ export default function ProjectsPage() {
                         <Button
                           variant="ghost"
                           size="xs"
-                          onClick={() => {
-                            deleteProject(project.id);
-                            pushToast({
-                              title: "Project removed",
-                              description: `Removed "${project.name}" from local workspace.`,
-                              variant: "info",
-                            });
+                          onClick={async () => {
+                            try {
+                              await deleteProject(project.id);
+                              pushToast({
+                                title: "Project removed",
+                                description: `Removed "${project.name}" from database.`,
+                                variant: "info",
+                              });
+                            } catch (err) {
+                              pushToast({
+                                title: "Could not delete project",
+                                description: err instanceof Error ? err.message : "Backend error.",
+                                variant: "error",
+                              });
+                            }
                           }}
                           title="Delete project"
                           className="text-slate-400 hover:text-rose-300"

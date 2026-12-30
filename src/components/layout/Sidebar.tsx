@@ -72,7 +72,13 @@ export function Sidebar({
   onCloseMobile: () => void;
 }) {
   const pathname = usePathname();
-  const { activeProject, activeRecords, backendConnected, backendHealth } = useResearch();
+  const {
+    activeProject,
+    activeRecords,
+    backendConnected,
+    backendStatus,
+    backendHealth,
+  } = useResearch();
 
   const queueCount = React.useMemo(() => {
     if (!activeProject) return 0;
@@ -166,26 +172,44 @@ export function Sidebar({
             <span
               className={cn(
                 "inline-flex items-center gap-1.5 text-[10px] font-medium",
-                backendConnected ? "text-emerald-300" : "text-amber-300"
+                backendConnected
+                  ? "text-emerald-300"
+                  : backendStatus === "waking_up" || backendStatus === "checking"
+                    ? "text-cyan-300"
+                    : "text-amber-300"
               )}
             >
               <span
                 className={cn(
                   "h-1.5 w-1.5 rounded-full",
-                  backendConnected ? "bg-emerald-400" : "bg-amber-400"
+                  backendConnected
+                    ? "bg-emerald-400"
+                    : backendStatus === "waking_up" || backendStatus === "checking"
+                      ? "bg-cyan-400 animate-pulse"
+                      : "bg-amber-400"
                 )}
               />
               {backendConnected
                 ? `${(backendHealth?.databaseEngine || "sqlite").toUpperCase()} Live`
-                : "Offline"}
+                : backendStatus === "waking_up"
+                  ? "Waking Up"
+                  : backendStatus === "checking"
+                    ? "Connecting"
+                    : backendStatus === "misconfigured"
+                      ? "Unconfigured"
+                      : "Offline"}
             </span>
           </div>
           <p className="mt-1.5 text-[11px] leading-relaxed text-slate-400">
             {backendConnected
               ? backendHealth?.searchProviderConfigured
                 ? `Search active: ${backendHealth.searchProvider}${backendHealth.llmProviderConfigured ? ` · LLM: ${backendHealth.llmProvider}` : " · Rule extractor"}`
-                : "Database live. Configure SEARCH_API_KEY in backend/.env for live web research."
-              : "Start FastAPI backend on port 8000 to persist records and run research jobs."}
+                : "Database live. Configure SEARCH_API_KEY in backend environment for live web research."
+              : backendStatus === "waking_up"
+                ? "Render backend is waking from idle sleep; reconnecting automatically."
+                : backendStatus === "misconfigured"
+                  ? "Set RESEARCHPILOT_FASTAPI_URL on the server."
+                  : "FastAPI backend unreachable. Click Retry to reconnect."}
           </p>
         </div>
       </div>

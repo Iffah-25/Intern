@@ -82,6 +82,7 @@ def build_excel_workbook(
         cell.border = THIN_BORDER
     ws.row_dimensions[1].height = 28
 
+    primary_key = field_defs[0]["key"] if field_defs else "full_name"
     for row_idx, rec in enumerate(filtered, start=2):
         field_statuses: list[str] = []
         values: list[str] = []
@@ -91,7 +92,15 @@ def build_excel_workbook(
             field_statuses.append(str(f_entry.get("status") or "NOT_FOUND"))
             values.append(_safe_excel_text(raw_val))
 
-        agg_status = compute_record_aggregate_status(field_statuses)
+        primary_entry = rec.get("fields", {}).get(primary_key) or {}
+        missing_primary = (
+            not str(primary_entry.get("value") or "").strip()
+            or str(primary_entry.get("status") or "") == "NOT_FOUND"
+        )
+        agg_status = compute_record_aggregate_status(
+            field_statuses,
+            primary_identity_missing=missing_primary,
+        )
         row_data = values + [agg_status, rec.get("displayCode", rec["id"])]
         if not exclude_demo:
             row_data.append("DEMO FIXTURE (NOT REAL)" if rec.get("isDemo") else "Live Research")

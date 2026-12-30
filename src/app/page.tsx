@@ -31,7 +31,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/States";
 
 export default function OverviewPage() {
-  const { state, activeProject, activeRecords, jobs, setActiveProject, backendConnected, backendHealth } = useResearch();
+  const { state, activeProject, activeRecords, jobs, setActiveProject, backendConnected, backendStatus, backendHealth } = useResearch();
 
   if (!activeProject) {
     return (
@@ -60,7 +60,15 @@ export default function OverviewPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={`Overview · ${backendConnected ? `${(backendHealth?.databaseEngine || "sqlite").toUpperCase()} Live` : "Backend Offline"}`}
+        eyebrow={`Overview · ${
+          backendConnected
+            ? `${(backendHealth?.databaseEngine || "sqlite").toUpperCase()} Live`
+            : backendStatus === "waking_up"
+              ? "Waking Up Backend"
+              : backendStatus === "misconfigured"
+                ? "Configuration Required"
+                : "Backend Offline"
+        }`}
         title={activeProject.name}
         description={
           activeRecords.length === 0

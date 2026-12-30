@@ -116,6 +116,25 @@ export interface BackendHealth {
   setupHint: string | null;
 }
 
+export interface FrontendHealthProbe {
+  status: "ok" | "waking_up" | "misconfigured" | "backend_error" | "backend_offline";
+  backendConnected: boolean;
+  backendWakingUp?: boolean;
+  mode: string;
+  fastApiConfigured: boolean;
+  databaseConfigured: boolean;
+  databaseEngine?: string;
+  supabaseConfigured: boolean;
+  searchProvider?: string;
+  searchProviderConfigured: boolean;
+  llmProvider?: string;
+  llmProviderConfigured: boolean;
+  llmModel?: string | null;
+  pdfParserAvailable: boolean;
+  setupHint?: string | null;
+  checkedAt?: string;
+}
+
 export interface PdfExtractionPreview {
   fileName: string;
   pageCount: number;
@@ -141,26 +160,41 @@ export interface PdfExtractionPreview {
 }
 
 async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
-      ...(init?.headers ?? {}),
-    },
-    cache: "no-store",
-  });
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      ...init,
+      headers: {
+        ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
+        ...(init?.headers ?? {}),
+      },
+      cache: "no-store",
+      signal: init?.signal ?? AbortSignal.timeout(55000),
+    });
+  } catch (err) {
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError")) {
+      throw new Error("Request timed out while waiting for the backend (it may be waking up). Please retry.");
+    }
+    throw new Error("Network error while communicating with the ResearchPilot API.");
+  }
+
   if (!res.ok) {
     let msg = `Request failed (${res.status})`;
-    try {
-      const errBody = await res.json();
-      msg =
-        (typeof errBody.detail === "string"
-          ? errBody.detail
-          : errBody.detail?.message) ||
-        errBody.message ||
-        msg;
-    } catch {
-      // ignore non-json error
+    const text = await res.text().catch(() => "");
+    if (text) {
+      try {
+        const errBody = JSON.parse(text);
+        msg =
+          (typeof errBody.detail === "string"
+            ? errBody.detail
+            : errBody.detail?.message) ||
+          errBody.message ||
+          msg;
+      } catch {
+        if (text.length < 300 && !text.trim().startsWith("<")) {
+          msg = text;
+        }
+      }
     }
     throw new Error(msg);
   }
@@ -168,6 +202,7 @@ async function apiJson<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  probeHealth: () => apiJson<FrontendHealthProbe>("/api/health"),
   health: () => apiJson<BackendHealth>("/api/v1/health"),
 
   listProjects: () => apiJson<ResearchProject[]>("/api/v1/projects"),
@@ -340,9 +375,17 @@ export const api = {
     }
     const res = await fetch(`/api/v1/projects/${projectId}/export/${format}?${params}`, {
       cache: "no-store",
+      signal: AbortSignal.timeout(55000),
     });
     if (!res.ok) {
-      throw new Error(`Export failed (${res.status})`);
+      let msg = `Export failed (${res.status})`;
+      try {
+        const errBody = await res.json();
+        msg = errBody.detail || errBody.message || msg;
+      } catch {
+        // ignore non-json error
+      }
+      throw new Error(msg);
     }
     const blob = await res.blob();
     const disp = res.headers.get("content-disposition") ?? "";

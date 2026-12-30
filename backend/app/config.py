@@ -101,7 +101,10 @@ def load_settings() -> Settings:
 
     raw_db = _resolve_database_url(env.get("DATABASE_URL", "sqlite:///./researchpilot.db"))
 
-    cors_raw = env.get("CORS_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+    cors_raw = env.get(
+        "CORS_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000,https://intern-three-xi.vercel.app",
+    )
     cors_origins = [c.strip() for c in cors_raw.split(",") if c.strip()]
 
     # Search provider & key resolution (SEARCH_PROVIDER + SEARCH_API_KEY, with TAVILY_API_KEY etc. fallback)
